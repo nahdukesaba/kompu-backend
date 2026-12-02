@@ -30,7 +30,7 @@ func NewItemRepository(db itemDB) *ItemRepository { return &ItemRepository{db: d
 const itemSelectTemplate = `
 SELECT i.id::text, i.kind, i.title, i.start_date::text, i.end_date::text, i.people,
        i.location, i.objective, %s, i.result_link, i.category, i.status, i.format, i.caption,
-       i.documentation_id::text,
+       i.canva_link, i.documentation_id::text,
        COALESCE((SELECT jsonb_object_agg(c.channel_code, c.posted_on::text)
                  FROM public.kompu_item_channels c WHERE c.item_id = i.id), '{}'::jsonb),
        COALESCE((SELECT jsonb_agg(jsonb_build_object(
@@ -52,7 +52,7 @@ func scanItem(row pgx.Row) (*model.Item, error) {
 	var channels, files []byte
 	if err := row.Scan(&it.ID, &it.Kind, &it.Title, &it.StartDate, &it.EndDate, &it.People,
 		&it.Location, &it.Objective, &it.ReportText, &it.ResultLink, &it.Category, &it.Status, &it.Format, &it.Caption,
-		&it.DocumentationID, &channels, &files,
+		&it.CanvaLink, &it.DocumentationID, &channels, &files,
 		&it.CreatedAt, &it.CreatedBy, &it.UpdatedAt, &it.UpdatedBy); err != nil {
 		return nil, err
 	}
@@ -132,12 +132,12 @@ func (r *ItemRepository) Create(ctx context.Context, items []*model.Item) ([]*mo
 		if err := tx.QueryRow(ctx, `
 			INSERT INTO public.kompu_items
 				(kind, title, start_date, end_date, people, location, objective, report_text,
-				 category, status, format, caption, documentation_id, created_by, updated_by)
+				 category, status, format, caption, documentation_id, created_by, updated_by, canva_link)
 			VALUES ($1, $2, $3::text::date, $4::text::date, $5::text[], $6, $7, $8,
-				$9, $10, $11, $12, $13::text::uuid, $14, $14)
+				$9, $10, $11, $12, $13::text::uuid, $14, $14, $15)
 			RETURNING id::text`,
 			it.Kind, it.Title, it.StartDate, it.EndDate, it.People, it.Location, it.Objective, it.ReportText,
-			it.Category, it.Status, it.Format, it.Caption, it.DocumentationID, it.CreatedBy).Scan(&id); err != nil {
+			it.Category, it.Status, it.Format, it.Caption, it.DocumentationID, it.CreatedBy, it.CanvaLink).Scan(&id); err != nil {
 			return nil, fmt.Errorf("insert item: %w", err)
 		}
 		ids = append(ids, id)
@@ -153,10 +153,11 @@ func (r *ItemRepository) Update(ctx context.Context, it *model.Item) (*model.Ite
 		UPDATE public.kompu_items
 		SET title = $2, start_date = $3::text::date, end_date = $4::text::date, people = $5::text[],
 		    location = $6, objective = $7, report_text = $8, category = $9, status = $10,
-		    format = $11, caption = $12, documentation_id = $13::text::uuid, updated_by = $14
+		    format = $11, caption = $12, documentation_id = $13::text::uuid, updated_by = $14,
+		    canva_link = $15
 		WHERE id = $1::text::uuid AND deleted_at IS NULL`,
 		it.ID, it.Title, it.StartDate, it.EndDate, it.People, it.Location, it.Objective, it.ReportText,
-		it.Category, it.Status, it.Format, it.Caption, it.DocumentationID, it.UpdatedBy)
+		it.Category, it.Status, it.Format, it.Caption, it.DocumentationID, it.UpdatedBy, it.CanvaLink)
 	if err != nil {
 		return nil, fmt.Errorf("update item: %w", err)
 	}

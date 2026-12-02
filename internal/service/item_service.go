@@ -42,7 +42,7 @@ const (
 	maxSplitDays        = 62
 	maxRangeDays        = 400
 	maxFilesPerRequest  = 50
-	maxResultLinkLen    = 2000
+	maxLinkLen          = 2000
 )
 
 // wib is Medan's time zone; "today" for a post is the office's date.
@@ -97,6 +97,7 @@ type ItemInput struct {
 	Status          string   `json:"status"`
 	Format          string   `json:"format"`
 	Caption         string   `json:"caption"`
+	CanvaLink       string   `json:"canva_link"`
 	DocumentationID *string  `json:"documentation_id"`
 	SplitDaily      bool     `json:"split_daily"`
 }
@@ -257,13 +258,21 @@ func (s *ItemService) SetResultLink(ctx context.Context, actor, id, link string)
 	return s.store.Get(ctx, id)
 }
 
-func validSharePointLink(raw string) bool {
+func validSharePointLink(raw string) bool { return httpsLinkOn(raw, "sharepoint.com") }
+
+// httpsLinkOn reports whether raw is an https link on one of domains or a subdomain.
+func httpsLinkOn(raw string, domains ...string) bool {
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "https" || len(raw) > maxResultLinkLen {
+	if err != nil || u.Scheme != "https" || len(raw) > maxLinkLen {
 		return false
 	}
 	host := strings.ToLower(u.Hostname())
-	return host == "sharepoint.com" || strings.HasSuffix(host, ".sharepoint.com")
+	for _, d := range domains {
+		if host == d || strings.HasSuffix(host, "."+d) {
+			return true
+		}
+	}
+	return false
 }
 
 func hasSlot(files []model.ItemFile, slot string) bool {
@@ -402,6 +411,10 @@ func (s *ItemService) normalize(ctx context.Context, in ItemInput) (*model.Item,
 		it.Category = strings.TrimSpace(in.Category)
 		it.Status = strings.TrimSpace(in.Status)
 		it.Caption = strings.TrimSpace(in.Caption)
+		it.CanvaLink = strings.TrimSpace(in.CanvaLink)
+		if it.CanvaLink != "" && !httpsLinkOn(it.CanvaLink, "canva.com", "canva.link") {
+			p.add("canva_link must be an https link to canva.com")
+		}
 		if it.Status == "" {
 			it.Status = "not_started"
 		}

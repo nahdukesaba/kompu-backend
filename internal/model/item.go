@@ -37,6 +37,7 @@ type Item struct {
 	Status          string  `json:"status"`
 	Format          string  `json:"format"`
 	Caption         string  `json:"caption"`
+	CanvaLink       string  `json:"canva_link"` // Canva design the content is edited in
 	DocumentationID *string `json:"documentation_id"`
 
 	Channels map[string]string `json:"channels"` // channel code -> posted_on

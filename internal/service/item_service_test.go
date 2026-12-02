@@ -142,6 +142,32 @@ func TestItemCreate_OtherKeepsOnlyGeneralFields(t *testing.T) {
 	require.ErrorContains(t, err, "status must be")
 }
 
+func TestItemCreate_CanvaLinkOnlyOnPublications(t *testing.T) {
+	cases := []struct {
+		kind, link, want, err string
+	}{
+		{model.KindPublication, " https://www.canva.com/design/DAG1/edit ", "https://www.canva.com/design/DAG1/edit", ""},
+		{model.KindPublication, "https://canva.link/abc", "https://canva.link/abc", ""},
+		{model.KindPublication, "", "", ""},
+		{model.KindPublication, "http://www.canva.com/design/x", "", "canva_link must be"},
+		{model.KindPublication, "https://evilcanva.com/design/x", "", "canva_link must be"},
+		{model.KindDocumentation, "https://www.canva.com/design/x", "", ""},
+		{model.KindOther, "https://www.canva.com/design/x", "", ""},
+	}
+	for _, c := range cases {
+		store := &fakeItemStore{}
+		in := publicationInput()
+		in.Kind, in.CanvaLink = c.kind, c.link
+		_, err := NewItemService(store, nil).Create(context.Background(), "u", in)
+		if c.err != "" {
+			require.ErrorContains(t, err, c.err, c.link)
+			continue
+		}
+		require.NoError(t, err, c.link)
+		assert.Equal(t, c.want, store.created[0].CanvaLink, c.kind)
+	}
+}
+
 func TestItemCreate_SplitDaily(t *testing.T) {
 	store := &fakeItemStore{}
 	in := publicationInput()
