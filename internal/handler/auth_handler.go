@@ -59,7 +59,11 @@ func (h *AuthHandler) RequireSession(c *fiber.Ctx) error {
 	if err != nil {
 		return h.fail(c, err)
 	}
-	middleware.SetPrincipal(c, &middleware.Principal{UserID: m.ID, Role: m.Role})
+	middleware.SetPrincipal(c, &middleware.Principal{
+		UserID:          m.ID,
+		Role:            m.Role,
+		ProfileComplete: m.ProfileComplete,
+	})
 	return c.Next()
 }
 
@@ -108,7 +112,10 @@ func (h *AuthHandler) me(c *fiber.Ctx) error {
 	if err != nil {
 		return h.fail(c, err)
 	}
-	return c.JSON(fiber.Map{"user": m})
+	return c.JSON(fiber.Map{
+		"user":            m,
+		"profileComplete": m.ProfileComplete,
+	})
 }
 
 func (h *AuthHandler) apps(c *fiber.Ctx) error {
@@ -124,12 +131,14 @@ func (h *AuthHandler) apps(c *fiber.Ctx) error {
 	if provider, ok := h.sso.(approvedAppsProvider); ok {
 		defaultLogo, apps := provider.ApprovedApps(c.UserContext(), p.UserID)
 		return c.JSON(fiber.Map{
-			"defaultLogoUrl": defaultLogo,
-			"apps":           apps,
+			"defaultLogoUrl":  defaultLogo,
+			"profileComplete": p.ProfileComplete,
+			"apps":            apps,
 		})
 	}
 	return c.JSON(fiber.Map{
-		"apps": []model.ApprovedApplication{},
+		"profileComplete": p.ProfileComplete,
+		"apps":            []model.ApprovedApplication{},
 	})
 }
 

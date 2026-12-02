@@ -46,21 +46,40 @@ func (r *SSORepository) ConsumeFlow(ctx context.Context, stateHash []byte) (bool
 	return tag.RowsAffected() == 1, nil
 }
 
+const memberQuerySQL = `
+	SELECT
+		u.id::text,
+		u.email,
+		COALESCE(p.full_name, ''),
+		(
+			p.app_user_id IS NOT NULL
+			AND BTRIM(COALESCE(p.full_name, '')) <> ''
+			AND BTRIM(COALESCE(p.phone, '')) <> ''
+			AND BTRIM(COALESCE(p.golongan, '')) <> ''
+			AND (BTRIM(COALESCE(p.nip, '')) <> '' OR BTRIM(COALESCE(p.nik, '')) <> '')
+		) AS profile_complete,
+		m.role,
+		m.status,
+		EXISTS (SELECT 1 FROM auth.sessions s
+		        WHERE s.id::text = $2 AND s.user_id = u.auth_user_id)
+	FROM public.app_users u
+	LEFT JOIN public.app_pegawai p ON p.app_user_id = u.id AND p.deleted_at IS NULL
+	JOIN public.app_memberships m ON m.app_user_id = u.id AND m.deleted_at IS NULL
+	JOIN public.applications a ON a.id = m.application_id AND a.is_active
+	WHERE u.id::text = $1 AND u.deleted_at IS NULL AND a.code = $3`
+
 // Member loads the user and their Kompu membership. It returns nil when the
 // user has no live membership row for an active "kompu" application.
 // SessionValid tells whether auth.sessions still holds sessionID for this user.
 func (r *SSORepository) Member(ctx context.Context, appUserID, sessionID string) (*model.Member, error) {
 	var m model.Member
-	err := r.pool.QueryRow(ctx, `
-		SELECT u.id::text, u.email, COALESCE(u.full_name, ''), m.role, m.status,
-		       EXISTS (SELECT 1 FROM auth.sessions s
-		               WHERE s.id::text = $2 AND s.user_id = u.auth_user_id)
-		FROM public.app_users u
-		JOIN public.app_memberships m ON m.app_user_id = u.id AND m.deleted_at IS NULL
-		JOIN public.applications a ON a.id = m.application_id AND a.is_active
-		WHERE u.id::text = $1 AND u.deleted_at IS NULL AND a.code = $3`,
-		appUserID, sessionID, model.ApplicationCode,
-	).Scan(&m.ID, &m.Email, &m.FullName, &m.Role, &m.Status, &m.SessionValid)
+	err := r.pool.QueryRow(
+		ctx,
+		memberQuerySQL,
+		appUserID,
+		sessionID,
+		model.ApplicationCode,
+	).Scan(&m.ID, &m.Email, &m.FullName, &m.ProfileComplete, &m.Role, &m.Status, &m.SessionValid)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
