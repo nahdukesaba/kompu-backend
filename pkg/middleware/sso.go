@@ -9,8 +9,9 @@ import (
 // Principal is the authenticated Kompu member of the current request. The
 // session middleware (handler.AuthHandler.RequireSession) sets it.
 type Principal struct {
-	UserID string // public.app_users.id (Central user.id)
-	Role   string // Kompu membership role: user | admin
+	UserID          string // public.app_users.id (Central user.id)
+	Role            string // Kompu membership role: user | admin
+	ProfileComplete bool   `json:"-"`
 }
 
 const localsPrincipalKey = "sso.principal"

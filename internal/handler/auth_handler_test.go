@@ -251,7 +251,7 @@ func TestSSO_ApprovedLogin(t *testing.T) {
 	assert.True(t, cookie.Secure)
 	assert.Equal(t, http.SameSiteLaxMode, cookie.SameSite)
 	raw, _ := io.ReadAll(resp.Body)
-	assert.JSONEq(t, `{"user":{"id":"`+testUserID+`","email":"a@example.com","fullName":"Ana","role":"user"}}`, string(raw))
+	assert.JSONEq(t, `{"user":{"id":"`+testUserID+`","email":"a@example.com","fullName":"Ana","profileComplete":false,"role":"user"}}`, string(raw))
 	assert.NotContains(t, string(raw), "refresh-1", "tokens never reach the browser")
 
 	resp = env.do(t, http.MethodPost, "/api/v1/protected", "", cookie.Value)
@@ -261,6 +261,18 @@ func TestSSO_ApprovedLogin(t *testing.T) {
 
 	resp = env.do(t, http.MethodGet, "/api/auth/me", "", cookie.Value)
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	raw, _ = io.ReadAll(resp.Body)
+	assert.JSONEq(t, `{"profileComplete":false,"user":{"id":"`+testUserID+`","email":"a@example.com","fullName":"Ana","profileComplete":false,"role":"user"}}`, string(raw))
+
+	env.store.member.ProfileComplete = true
+	resp = env.do(t, http.MethodGet, "/api/auth/apps", "", cookie.Value)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	var appsPayload struct {
+		ProfileComplete bool                        `json:"profileComplete"`
+		Apps            []model.ApprovedApplication `json:"apps"`
+	}
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&appsPayload))
+	assert.True(t, appsPayload.ProfileComplete)
 
 	resp = env.do(t, http.MethodPost, "/api/auth/refresh", "", cookie.Value)
 	require.Equal(t, http.StatusOK, resp.StatusCode)

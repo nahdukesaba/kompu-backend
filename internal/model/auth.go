@@ -18,12 +18,13 @@ const (
 // Member is a Central user together with their Kompu membership, read from
 // the Supabase database shared with sso-balai.
 type Member struct {
-	ID           string `json:"id"` // public.app_users.id (Central user.id), never the JWT sub
-	Email        string `json:"email"`
-	FullName     string `json:"fullName"`
-	Role         string `json:"role"`
-	Status       string `json:"-"`
-	SessionValid bool   `json:"-"` // the auth.sessions row exists and belongs to this user
+	ID              string `json:"id"` // public.app_users.id (Central user.id), never the JWT sub
+	Email           string `json:"email"`
+	FullName        string `json:"fullName"`
+	ProfileComplete bool   `json:"profileComplete"`
+	Role            string `json:"role"`
+	Status          string `json:"-"`
+	SessionValid    bool   `json:"-"` // the auth.sessions row exists and belongs to this user
 }
 
 // ApprovedApplication represents an active application in the SSO ecosystem
