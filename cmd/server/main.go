@@ -48,6 +48,7 @@ func main() {
 
 	app := fiber.New(fiber.Config{
 		AppName:               cfg.App.Name,
+		ReadBufferSize:        16 * 1024,
 		ErrorHandler:          handler.ErrorHandler,
 		ReadTimeout:           cfg.App.ReadTimeout,
 		WriteTimeout:          cfg.App.WriteTimeout,
