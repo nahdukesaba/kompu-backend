@@ -1,5 +1,10 @@
 # Kompu ↔ SSO Balai (browser SSO)
 
+The shared Central switcher launches managed apps through `/portal/launch?app=<code>`.
+Central environment configuration owns the managed launch origins and callback allowlists.
+Completed logout returns to the frontend root `/`, including legacy configurations ending in `/login`.
+Deploy Central before the app updates. No database migration is required.
+
 Kompu signs users in through **sso-balai** the same way SILAPET does
 (`silapet/SSO-BALAI-INTEGRATION.md` is the reference): authorization code +
 PKCE S256, confidential backend, no client secret in the browser, no OIDC.
