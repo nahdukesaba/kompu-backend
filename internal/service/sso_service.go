@@ -150,7 +150,12 @@ func (s *SSOService) LogoutURL(cancelReturn string) (string, error) {
 	}
 	q := u.Query()
 	q.Set("client_id", s.cfg.ClientID)
-	q.Set("post_logout_redirect_uri", s.cfg.PostLogoutRedirectURI)
+	redirect, err := url.Parse(s.cfg.PostLogoutRedirectURI)
+	if err != nil || (redirect.Scheme != "http" && redirect.Scheme != "https") || redirect.Host == "" || redirect.User != nil {
+		return "", ssoUnavailable()
+	}
+	redirect.Path, redirect.RawPath, redirect.RawQuery, redirect.Fragment = "/", "", "", ""
+	q.Set("post_logout_redirect_uri", redirect.String())
 	q.Set("immediate", "1")
 	if v := sanitizeReturnPath(cancelReturn); v != "" {
 		q.Set("cancel_return", v)
